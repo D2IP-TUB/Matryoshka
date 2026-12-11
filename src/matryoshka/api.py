@@ -345,6 +345,10 @@ class Augmenter:
         Ray parallelism for candidate evaluation.
     budget_seconds
         Wall-clock cap on the discovery phase. ``None`` runs to convergence.
+    max_features
+        Feature budget: forward selection stops once this many features are
+        selected (every aggregate, value share and power counts as one), unless
+        ``tol`` stops it earlier. ``None`` sets no budget.
     exclude_tables
         Lake table names never retrieved. Set this when the query table is
         itself a member of the lake, so that it cannot retrieve itself and
@@ -382,6 +386,7 @@ class Augmenter:
         corr_threshold: float | None = ...,  # type: ignore[assignment]
         n_jobs: int = 1,
         budget_seconds: float | None = None,
+        max_features: int | None = None,
         exclude_tables: Iterable[str] | None = None,
         features_stop_list: Mapping[str, Iterable[str]] | None = None,
         params: dict[str, Any] | None = None,
@@ -406,6 +411,9 @@ class Augmenter:
         )
         self.n_jobs = n_jobs
         self.budget_seconds = budget_seconds
+        if max_features is not None and (isinstance(max_features, bool) or not isinstance(max_features, int) or max_features < 1):
+            raise ValueError(f'max_features must be a positive integer or None, got {max_features!r}')
+        self.max_features = max_features
         self.exclude_tables = list(exclude_tables or ())
         self.features_stop_list = {
             table_name: [column_names] if isinstance(column_names, str) else list(column_names)
@@ -418,7 +426,8 @@ class Augmenter:
     def __repr__(self) -> str:
         return (
             f'Augmenter(index={self.index.name!r}, task={self.task!r}, '
-            f'metric={self.metric!r}, tol={self.tol}, top_k={self.top_k})'
+            f'metric={self.metric!r}, tol={self.tol}, top_k={self.top_k}, '
+            f'max_features={self.max_features})'
         )
 
     def discovery_config(self) -> DiscoveryConfig:
@@ -426,6 +435,8 @@ class Augmenter:
         params: dict[str, Any] = {'metric': self.metric, 'tol': float(self.tol)}
         if self.budget_seconds is not None:
             params['budget_seconds'] = float(self.budget_seconds)
+        if self.max_features is not None:
+            params['max_features'] = int(self.max_features)
         params.update(self.extra_params)
         return DiscoveryConfig(
             task=self.task,

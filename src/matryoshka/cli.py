@@ -98,6 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
                          help='disable correlation-based pruning')
     augment.add_argument('--budget-seconds', type=float, default=None,
                          help='wall-clock cap on discovery')
+    augment.add_argument('--max-features', type=int, default=None,
+                         help='feature budget: stop once this many features are selected')
     augment.add_argument('--jobs', type=int, default=1, help='Ray parallelism (default: 1)')
     augment.add_argument('--raw', action='store_true',
                          help='run prepare_query_table() on the CSV first')
@@ -191,6 +193,7 @@ def _cmd_augment(args) -> int:
         corr_threshold=corr_threshold if (args.no_pruning or args.corr_threshold is not None) else ...,
         n_jobs=args.jobs,
         budget_seconds=args.budget_seconds,
+        max_features=args.max_features,
         verbose=args.verbose,
     )
     result = augmenter.augment(query, key=args.key, target=args.target)

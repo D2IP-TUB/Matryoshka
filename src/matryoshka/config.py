@@ -115,6 +115,8 @@ class DiscoveryConfig:
                 "tol": {"type": float, "validator": lambda x: x > 0}
             },
             "optional_params": {
+                # Feature budget: stop once this many features are selected (tol still applies)
+                "max_features": {"type": int, "validator": lambda x: x > 0},
                 "polynomial_features": {
                     "type": dict,
                     "validator": lambda x: (
