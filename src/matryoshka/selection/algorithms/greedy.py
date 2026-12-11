@@ -179,6 +179,12 @@ def _candidate_sketches_from_splits(splits, polynomial_features: dict | None,
     return sketches, group_members, feature_to_base
 
 
+def _budget_reached(augmentation_plan: list[str], max_features: int | None) -> bool:
+    '''Whether ``max_features`` features are already selected (None = no budget). Every accepted candidate counts
+    as one feature, the aggregates, value shares and powers of one lake column included.'''
+    return max_features is not None and len(augmentation_plan) >= max_features
+
+
 def _drop_aggregation_siblings(
     accepted_feature: str,
     feature_to_base: dict[str, str | None],
@@ -553,6 +559,9 @@ class ForwardSelection(GreedyAlgo, RemoteMixin):
         # enabled and consumed by the augmentation materialization step so
         # the same bin edges are re-applied to the joined column.
         _dummify_bin_edges: dict[str, np.ndarray] = {}
+        # Feature budget: selection stops once ``max_features`` candidates are accepted, on top of the tolerance, the
+        # exhausted pool and the time budget. None = no budget.
+        max_features = kwargs.get('max_features')
 
         # Anytime instrumentation. ``budget_seconds=None`` disables the deadline,
         # ``trajectory_dir=None`` disables emission, both keep the
@@ -661,7 +670,7 @@ class ForwardSelection(GreedyAlgo, RemoteMixin):
                 new_features_count = ray.get(sketch_proc.accept_best_feature.remote(best_feature))
                 _drop_aggregation_siblings(best_feature, feature_to_base, sketch_proc)
                 early_stopping = self._stopping_criteria(None, base_score, tol, new_features_count)
-                while (not early_stopping) and (new_features_count > 0):
+                while (not early_stopping) and (new_features_count > 0) and not _budget_reached(augmentation_plan, max_features):
                     if _clock.expired:
                         break
                     n_iter += 1
@@ -805,7 +814,7 @@ class ForwardSelection(GreedyAlgo, RemoteMixin):
                 new_features_count = counts[-1]
                 _drop_aggregation_siblings(best_feature, feature_to_base, sketch_proc_per_class)
                 early_stopping = self._stopping_criteria(None, base_score, tol, new_features_count)
-                while (not early_stopping) and (new_features_count > 0):
+                while (not early_stopping) and (new_features_count > 0) and not _budget_reached(augmentation_plan, max_features):
                     if _clock.expired:
                         break
                     n_iter += 1
