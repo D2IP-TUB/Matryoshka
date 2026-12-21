@@ -20,8 +20,10 @@ Connection parameters are resolved lazily through
 :func:`matryoshka.db.settings.resolve_settings`, so importing this module
 never touches the environment or the filesystem.
 """
+import os
 import shutil
 import sys
+import urllib.parse
 from functools import partial
 
 import psycopg2
@@ -146,6 +148,11 @@ class DBHandler:
             self.tun.start()
 
         self.conninfo = f'postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.dbname}'
+        # Optional server options for the URI-based clients (connectorx, ADBC, psycopg pool), e.g.
+        # MATRYOSHKA_PG_OPTIONS="-cmax_parallel_workers_per_gather=0"; connectorx (Rust) ignores PGOPTIONS. No space
+        # after -c: connectorx turns an encoded space into "+".
+        if pg_options := os.environ.get('MATRYOSHKA_PG_OPTIONS'):
+            self.conninfo += '?options=' + urllib.parse.quote(pg_options, safe='')
 
 
     def db_connect(self):
