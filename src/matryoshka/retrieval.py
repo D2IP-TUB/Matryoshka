@@ -149,7 +149,8 @@ def apply_features_stop_list(join_selection_query_results: pl.DataFrame, feature
 class JoinDiscovery(DBHandler):
     def __init__(self, feature_selection_table_name: str, overlap_table_name: str, verbose: bool = False,
                  log_file_name: str = None, settings=None, exclude_tables: 'Iterable[str] | None' = None,
-                 log_dir: str = None, features_stop_list: 'Mapping[str, Iterable[str]] | None' = None) -> None:
+                 log_dir: str = None, features_stop_list: 'Mapping[str, Iterable[str]] | None' = None,
+                 max_table_index: 'int | None' = None) -> None:
         '''
         Parameters:
         ----------
@@ -165,8 +166,17 @@ class JoinDiscovery(DBHandler):
             in the lake table or normalized as in the index. They are dropped
             during pruning, together with the features weakly correlated with
             the target
+
+        max_table_index: int | None = None
+            Only lake tables with ``table_index`` up to this value are
+            searched; None searches the whole index. An index table that a
+            larger lake was appended to holds the smaller lake as its first
+            table indices, so this restricts a query to the smaller lake
         '''
         super().__init__(feature_selection_table_name, overlap_table_name, settings=settings)
+        if max_table_index is not None and (isinstance(max_table_index, bool) or not isinstance(max_table_index, int) or max_table_index < 0):
+            raise ValueError(f'max_table_index must be a non-negative integer or None, got {max_table_index!r}')
+        self.max_table_index = max_table_index
         self.feature_selection_table_name = feature_selection_table_name
         self.features_stop_list = normalize_features_stop_list(features_stop_list)
 
@@ -396,6 +406,8 @@ class JoinDiscovery(DBHandler):
             exclusion_sql = f'AND table_index NOT IN ({ids})'
         else:
             exclusion_sql = ''
+        if self.max_table_index is not None:
+            exclusion_sql += f' AND table_index <= {int(self.max_table_index)}'
         overlap_query = (
             self.overlap_query
                 .replace('joint_distinct_tokens', f'{joint_distinct_tokens}')

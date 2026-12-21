@@ -33,11 +33,11 @@ from .utils.logging import default_log_dir, setup_logger
 class JoinSelection(JoinDiscovery):
     def __init__(self, feature_selection_table_name: str, overlap_table_name: str, verbose: bool = False,
                  log_file_name: str = 'log', log_dir: str = None, settings=None, exclude_tables=None,
-                 features_stop_list=None):
+                 features_stop_list=None, max_table_index=None):
         log_dir = str(log_dir) if log_dir else str(default_log_dir())
         super().__init__(feature_selection_table_name, overlap_table_name, verbose=False,
                          settings=settings, exclude_tables=exclude_tables, log_dir=log_dir,
-                         features_stop_list=features_stop_list)
+                         features_stop_list=features_stop_list, max_table_index=max_table_index)
 
         self.feature_selection_table_name = feature_selection_table_name
         self.overlap_table_name = overlap_table_name

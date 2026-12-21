@@ -353,6 +353,11 @@ class Augmenter:
         Lake table names never retrieved. Set this when the query table is
         itself a member of the lake, so that it cannot retrieve itself and
         leak its own target back in as a candidate feature.
+    max_table_index
+        Only lake tables with ``table_index`` up to this value are retrieved;
+        ``None`` searches the whole index. An index that a larger lake was
+        appended to holds the smaller lake as its first table indices, so this
+        runs a query against the smaller lake only.
     features_stop_list
         Lake columns never used as features, as ``{lake table name: [column
         names]}``. Table names are file names, with or without the extension;
@@ -385,6 +390,7 @@ class Augmenter:
         budget_seconds: float | None = None,
         max_features: int | None = None,
         exclude_tables: Iterable[str] | None = None,
+        max_table_index: int | None = None,
         features_stop_list: Mapping[str, Iterable[str]] | None = None,
         params: dict[str, Any] | None = None,
         verbose: bool = False,
@@ -412,6 +418,7 @@ class Augmenter:
             raise ValueError(f'max_features must be a positive integer or None, got {max_features!r}')
         self.max_features = max_features
         self.exclude_tables = list(exclude_tables or ())
+        self.max_table_index = max_table_index
         self.features_stop_list = {
             table_name: [column_names] if isinstance(column_names, str) else list(column_names)
             for table_name, column_names in (features_stop_list or {}).items()
@@ -479,6 +486,7 @@ class Augmenter:
             settings=self.index.settings,
             exclude_tables=self.exclude_tables,
             features_stop_list=self.features_stop_list,
+            max_table_index=self.max_table_index,
         )
         start = time.perf_counter()
         table, plan = worker.find_best_joins(
